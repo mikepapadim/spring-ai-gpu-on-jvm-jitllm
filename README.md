@@ -73,6 +73,37 @@ The first start also builds the JEP library: it fetches the JEPs of JDK 17 to 26
 (130 pages, politely, cached in `data/pages`) and embeds 4,048 passages on the GPU (29 s). It saves
 them to `data/jeps.json`, which later starts load in a moment. The other agents work meanwhile.
 
+### Faster start-up with a JDK AOT cache
+
+JDK 25's AOT cache (Project Leyden, [JEP 483](https://openjdk.org/jeps/483),
+[514](https://openjdk.org/jeps/514), [515](https://openjdk.org/jeps/515)) works with the playground,
+GPU models and all:
+
+```bash
+bin/train-aot.sh    # once per build: about 5 s, with the GPU free (it loads both models)
+bin/run.sh          # starts from the cache when it was trained on this build
+```
+
+`bin/train-aot.sh` extracts the Spring Boot jar into `target/aot` (the JDK caches classes from plain
+jars on the class path, not from jars nested in a Spring Boot jar), then runs a training run that
+starts the whole app, both models on the GPU included, and exits once the Spring context is refreshed
+(`-Dspring.context.exit=onRefresh`). The JDK writes the classes it loaded and linked to
+`target/aot/app.aot` (67 MB) and records the jar's checksum.
+
+`bin/run.sh` then starts from the cache, `-XX:AOTCache=target/aot/app.aot`, as long as the jar is
+the one it was trained on. After a rebuild it starts without the cache and says so: train again.
+`PLAYGROUND_AOT=0` starts without it.
+
+| RTX 4090, JDK 25.0.2 | Spring's "Started in" | process |
+|---|---|---|
+| without the cache | 1.97 s | 2.13 s |
+| with the cache | 1.51 s | 1.65 s |
+
+About a quarter faster, every start. The JDK opens and maps the cache, but leaves two of its
+optimisations off, the archived module graph and AOT-linked classes, because TornadoVM's argfile puts
+the SDK on the module path. Warming the model up on the GPU (about 12 s, in the background) is not
+affected: that is TornadoVM compiling the model's kernels for the GPU, not the JVM starting.
+
 ### Settings
 
 | Variable | Default | |
@@ -84,6 +115,7 @@ them to `data/jeps.json`, which later starts load in a moment. The other agents 
 | `PLAYGROUND_MAX_TOKENS` | `4096` | per answer |
 | `PLAYGROUND_DEVICE_MEMORY` | `21GB` | TornadoVM's device memory budget |
 | `PLAYGROUND_ON_GPU` | `true` | `false` runs both models on the CPU, slowly |
+| `PLAYGROUND_AOT` | `1` | `0` starts without the AOT cache from `bin/train-aot.sh` |
 | `JAVA_HOME`, `TORNADOVM_HOME` | JDK 25, the 8.2.0 SDK under `~/.sdkman` | used when they are JDK 22+ and an 8.2+ SDK |
 
 On a 12 GB GPU, `PLAYGROUND_CHAT_MODEL=~/models/Qwen3-4B-Q8_0.gguf` (from
@@ -165,7 +197,7 @@ RTX 4090 (24 GB), JDK 25.0.2, TornadoVM 8.2.0 CUDA, Qwen3.8-27B Q4_0:
 
 | | |
 |---|---|
-| Start-up | 2 s to serve, 12 s to warm the model up |
+| Start-up | 2 s to serve (1.5 s from the AOT cache), 12 s to warm the model up |
 | GPU memory | 19.3 GB of 24 GB with both models |
 | Routing | 2.5–3 s |
 | Answers | 46 tokens/s; 10–20 s for a turn with tools |
