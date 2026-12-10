@@ -1,0 +1,7 @@
+target/
+data/
+logs/
+*.gguf
+.idea/
+*.iml
+.vscode/

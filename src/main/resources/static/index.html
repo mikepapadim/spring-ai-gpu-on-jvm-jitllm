@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Playground</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='10' r='7' fill='%23ff8a5b'/%3E%3Ccircle cx='23' cy='12' r='7' fill='%2358a6ff'/%3E%3Ccircle cx='14' cy='23' r='7' fill='%23c58cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>Agent Playground</h1>
+      <p>Spring AI 2.1 agents on a local GPU: one JVM runs the web app, the agents, two language models and the vector store.</p>
+    </div>
+  </div>
+  <div class="chips" id="stack"></div>
+</header>
+
+<main class="layout">
+  <section class="conversation" aria-label="Conversation">
+    <div id="empty" class="empty">
+      <h2>Ask anything a Java developer would</h2>
+      <p>A router on the local model picks one of three agents. Watch it search for tools, ask before it touches the JVM, cite JEPs, and keep the GPU busy.</p>
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+    <div id="turns"></div>
+    <form id="composer" class="composer" autocomplete="off">
+      <div class="agent-picker" role="radiogroup" aria-label="Agent">
+        <label><input type="radio" name="agent" value="" checked><span>Auto · router</span></label>
+        <label><input type="radio" name="agent" value="JVM_DOCTOR"><span>JVM Doctor</span></label>
+        <label><input type="radio" name="agent" value="CODE_REVIEWER"><span>Code Reviewer</span></label>
+        <label><input type="radio" name="agent" value="JEP_LIBRARIAN"><span>JEP Librarian</span></label>
+      </div>
+      <div class="input-row">
+        <textarea id="message" rows="2" placeholder="Ask about this JVM, paste Java code, or ask about a Java feature…"></textarea>
+        <button type="submit" id="send">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h3>GPU <small id="gpu-name"></small></h3>
+      <div class="gauges">
+        <div class="gauge"><span class="label">Busy</span><span class="value" id="g-busy">–</span><canvas id="c-busy" width="240" height="44"></canvas></div>
+        <div class="gauge"><span class="label">Power</span><span class="value" id="g-power">–</span><canvas id="c-power" width="240" height="44"></canvas></div>
+        <div class="gauge"><span class="label">Memory</span><span class="value" id="g-mem">–</span><canvas id="c-mem" width="240" height="44"></canvas></div>
+        <div class="gauge"><span class="label">Answer speed</span><span class="value" id="g-tps">–</span><canvas id="c-tps" width="240" height="44"></canvas></div>
+      </div>
+      <p class="hint" id="gpu-hint">Sampled from nvidia-smi twice a second.</p>
+    </section>
+
+    <section class="panel">
+      <h3>Agents</h3>
+      <div id="agents" class="agents"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Spring AI 2.1 in this turn</h3>
+      <ul id="features" class="features"></ul>
+    </section>
+
+    <section class="panel">
+      <h3>MCP server</h3>
+      <p class="hint">The read-only JVM tools, <code>compile_java</code> and <code>ask_jep_librarian</code>, over Streamable HTTP. Calls from MCP clients show up here as turns.</p>
+      <pre class="cmd" id="mcp-cmd"></pre>
+    </section>
+
+    <section class="panel">
+      <h3>JEP library</h3>
+      <p class="hint" id="library">…</p>
+    </section>
+  </aside>
+</main>
+
+<template id="turn-template">
+  <article class="turn">
+    <div class="user"><span class="who">You</span><div class="bubble"></div></div>
+    <div class="agent-card">
+      <div class="route"><span class="dot"></span><span class="route-text">Routing…</span></div>
+      <details class="thinking" hidden><summary>Reasoning <span class="count"></span></summary><pre></pre></details>
+      <ol class="timeline"></ol>
+      <div class="sources" hidden></div>
+      <div class="confirm" hidden></div>
+      <div class="answer"></div>
+      <div class="metrics"></div>
+    </div>
+  </article>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
